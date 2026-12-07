@@ -1,0 +1,1 @@
+DATABASE_URL="postgresql://taskdb_owner:npg_k2SNlVsRQ3hw@ep-twilight-pond-a1d9k7dv-pooler.ap-southeast-1.aws.neon.tech/taskdb?sslmode=require&channel_binding=require"
