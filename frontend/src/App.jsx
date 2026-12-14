@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import api from "./services/api";
 import "./App.css";
 
@@ -7,159 +6,127 @@ function App() {
   const [tasks, setTasks] = useState([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [error, setError] = useState("");
+  const [editId, setEditId] = useState(null);
 
-  const loadTasks = async () => {
+  const fetchTasks = async () => {
     try {
-      setError("");
-      const response = await api.get("/tasks");
-      setTasks(response.data);
+      const res = await api.get("/tasks");
+      setTasks(res.data);
     } catch (err) {
-      setError(err.response?.data?.message || "Gagal mengambil data tugas. Periksa koneksi backend.");
-    } finally {
-      setLoading(false);
+      console.error("Gagal mengambil data:", err);
     }
   };
 
   useEffect(() => {
-    loadTasks();
+    fetchTasks();
   }, []);
-
-  const resetForm = () => {
-    setTitle("");
-    setDescription("");
-    setEditingId(null);
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     if (!title.trim()) return;
 
     try {
-      setSaving(true);
-      setError("");
-
-      if (editingId) {
-        await api.put(`/tasks/${editingId}`, {
-          title,
-          description,
-        });
+      if (editId) {
+        await api.put(`/tasks/${editId}`, { title, description });
+        alert("Task berhasil diperbarui");
+        setEditId(null);
       } else {
-        await api.post("/tasks", {
-          title,
-          description,
-          completed: false,
-        });
+        await api.post("/tasks", { title, description });
       }
-
-      resetForm();
-      await loadTasks();
+      setTitle("");
+      setDescription("");
+      fetchTasks();
     } catch (err) {
-      setError(err.response?.data?.message || "Gagal menyimpan tugas.");
-    } finally {
-      setSaving(false);
+      console.error("Gagal menyimpan task:", err);
     }
   };
 
   const handleEdit = (task) => {
-    setEditingId(task.id);
+    setEditId(task.id);
     setTitle(task.title);
     setDescription(task.description || "");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleCancel = () => {
+    setEditId(null);
+    setTitle("");
+    setDescription("");
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Yakin ingin menghapus tugas ini?")) return;
-
     try {
       await api.delete(`/tasks/${id}`);
-      await loadTasks();
+      fetchTasks();
     } catch (err) {
-      setError(err.response?.data?.message || "Gagal menghapus tugas.");
+      console.error("Gagal menghapus task:", err);
     }
   };
-
-  const toggleCompleted = async (task) => {
-    try {
-      await api.put(`/tasks/${task.id}`, {
-        completed: !task.completed,
-      });
-      await loadTasks();
-    } catch (err) {
-      setError(err.response?.data?.message || "Gagal memperbarui status tugas.");
-    }
-  };
-
-  const completedCount = tasks.filter((task) => task.completed).length;
-  const pendingCount = tasks.length - completedCount;
 
   return (
-    <div className="app-container">
-      <header className="app-header">
-        <div className="header-content">
-          <div>
-            <p className="eyebrow">PRODUCTIVITY DASHBOARD</p>
-            <h1>Task Management</h1>
-            <p className="subtitle">Kelola dan pantau semua tugasmu dalam satu tempat.</p>
-          </div>
-          <div className="header-icon">✓</div>
-        </div>
-      </header>
+    <div className="layout">
+      <header className="topbar">IoT Server Monitoring Dashboard</header>
+      <div className="main-container">
+        <aside className="sidebar">
+          <div className="sidebar-title">Menu</div>
+          <ul className="sidebar-menu">
+            <li className="active">Dashboard</li>
+            <li>Servers</li>
+            <li>Add Server</li>
+          </ul>
+        </aside>
 
-      <main className="main-content">
-        <section className="stats-grid">
-          <div className="stat-card">
-            <span>Total Tugas</span>
-            <strong>{tasks.length}</strong>
-          </div>
-          <div className="stat-card">
-            <span>Belum Selesai</span>
-            <strong>{pendingCount}</strong>
-          </div>
-          <div className="stat-card">
-            <span>Selesai</span>
-            <strong>{completedCount}</strong>
-          </div>
-        </section>
+        <main className="content">
+          <h1 className="page-title">Dashboard Management Server</h1>
 
-        <section className="content-grid">
-          <div className="panel form-panel">
-            <div className="panel-heading">
-              <div>
-                <h2>{editingId ? "Edit Tugas" : "Tambah Tugas"}</h2>
-                <p>{editingId ? "Perbarui informasi tugas." : "Masukkan tugas baru."}</p>
-              </div>
+          <div className="stats-grid">
+            <div className="stat-card card-blue">
+              <span className="stat-label">Total Server</span>
+              <span className="stat-value">{tasks.length}</span>
             </div>
+            <div className="stat-card card-green">
+              <span className="stat-label">Running</span>
+              <span className="stat-value">0</span>
+            </div>
+            <div className="stat-card card-red">
+              <span className="stat-label">Stopped</span>
+              <span className="stat-value">0</span>
+            </div>
+            <div className="stat-card card-yellow">
+              <span className="stat-label">Maintenance</span>
+              <span className="stat-value">0</span>
+            </div>
+          </div>
 
-            <form onSubmit={handleSubmit}>
-              <label htmlFor="title">Judul Tugas</label>
-              <input
-                id="title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Contoh: Menyelesaikan laporan"
-                required
-              />
-
-              <label htmlFor="description">Deskripsi</label>
-              <textarea
-                id="description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Tambahkan detail tugas..."
-                rows="4"
-              />
-
+          <div className="panel-card">
+            <div className="panel-header">{editId ? "Edit Task" : "Tambah Task"}</div>
+            <form onSubmit={handleSubmit} className="panel-body">
+              <div className="form-group">
+                <label>Title</label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Description</label>
+                <textarea
+                  rows="3"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
               <div className="form-actions">
-                <button className="primary-button" type="submit" disabled={saving}>
-                  {saving ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "Tambah Tugas"}
+                <button type="submit" className="btn btn-primary">
+                  {editId ? "Update" : "Save"}
                 </button>
-                {editingId && (
-                  <button className="secondary-button" type="button" onClick={resetForm}>
+                {editId && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handleCancel}
+                  >
                     Batal
                   </button>
                 )}
@@ -167,67 +134,58 @@ function App() {
             </form>
           </div>
 
-          <div className="panel tasks-panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Daftar Tugas</h2>
-                <p>Semua tugas yang tersimpan di database.</p>
-              </div>
-              <span className="task-count">{tasks.length} tugas</span>
+          <div className="panel-card">
+            <div className="panel-header">Task List</div>
+            <div className="panel-body table-responsive">
+              <table className="task-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Description</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tasks.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" style={{ textAlign: "center", color: "#888" }}>
+                        Belum ada data task
+                      </td>
+                    </tr>
+                  ) : (
+                    tasks.map((task) => (
+                      <tr key={task.id}>
+                        <td>{task.id}</td>
+                        <td>{task.title}</td>
+                        <td>{task.description}</td>
+                        <td>{task.completed ? "Selesai" : ""}</td>
+                        <td>
+                          <button
+                            className="btn btn-warning btn-sm"
+                            onClick={() => handleEdit(task)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleDelete(task.id)}
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
-
-            {error && <div className="error-message">{error}</div>}
-
-            {loading ? (
-              <p className="empty-state">Memuat data tugas...</p>
-            ) : tasks.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-icon">📝</div>
-                <h3>Belum ada tugas</h3>
-                <p>Tambahkan tugas pertamamu melalui formulir.</p>
-              </div>
-            ) : (
-              <div className="task-list">
-                {tasks.map((task) => (
-                  <article className={`task-item ${task.completed ? "is-completed" : ""}`} key={task.id}>
-                    <input
-                      className="task-checkbox"
-                      type="checkbox"
-                      checked={task.completed}
-                      onChange={() => toggleCompleted(task)}
-                      aria-label={`Tandai ${task.title} selesai`}
-                    />
-
-                    <div className="task-details">
-                      <h3>{task.title}</h3>
-                      <p>{task.description || "Tidak ada deskripsi."}</p>
-                      <span className={`status ${task.completed ? "done" : "pending"}`}>
-                        {task.completed ? "Selesai" : "Belum selesai"}
-                      </span>
-                    </div>
-
-                    <div className="task-actions">
-                      <button type="button" onClick={() => handleEdit(task)}>
-                        Edit
-                      </button>
-                      <button type="button" className="delete-button" onClick={() => handleDelete(task.id)}>
-                        Hapus
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
           </div>
-        </section>
-      </main>
-
-      <footer className="app-footer">
-        Task Management Application · React & Node.js
-      </footer>
+        </main>
+      </div>
     </div>
   );
 }
 
 export default App;
-
